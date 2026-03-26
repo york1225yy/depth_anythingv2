@@ -43,7 +43,7 @@ BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
 REPO_DIR   = os.path.join(BASE_DIR, "Depth-Anything-V2")
 METRIC_DIR = os.path.join(REPO_DIR, "metric_depth")
 
-for p in [METRIC_DIR, REPO_DIR]:
+for p in [REPO_DIR, METRIC_DIR]:
     if os.path.isdir(p) and p not in sys.path:
         sys.path.insert(0, p)
 
@@ -125,7 +125,7 @@ def draw_colorbar(depth_colored: np.ndarray, min_m: float, max_m: float,
     bar     = np.linspace(0, 1, h)[::-1]
     bar_rgb = (cmap(bar)[:, :3] * 255).astype(np.uint8)
     bar_img = np.tile(bar_rgb[:, np.newaxis, :], (1, bar_width, 1))
-    bar_img = bar_img[:, :, ::-1]   # RGB -> BGR
+    bar_img = np.ascontiguousarray(bar_img[:, :, ::-1])  # RGB -> BGR，保证内存连续
 
     cv2.putText(bar_img, f"{max_m:.0f}m", (2, 15),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1, cv2.LINE_AA)
