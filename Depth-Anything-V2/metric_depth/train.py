@@ -17,6 +17,7 @@ from torch.utils.tensorboard import SummaryWriter
 from dataset.hypersim import Hypersim
 from dataset.kitti import KITTI
 from dataset.vkitti2 import VKITTI2
+from dataset.custom import CustomDepthDataset
 from depth_anything_v2.dpt import DepthAnythingV2
 from util.dist_helper import setup_distributed
 from util.loss import SiLogLoss
@@ -27,7 +28,10 @@ from util.utils import init_log
 parser = argparse.ArgumentParser(description='Depth Anything V2 for Metric Depth Estimation')
 
 parser.add_argument('--encoder', default='vitl', choices=['vits', 'vitb', 'vitl', 'vitg'])
-parser.add_argument('--dataset', default='hypersim', choices=['hypersim', 'vkitti'])
+parser.add_argument('--dataset', default='hypersim', choices=['hypersim', 'vkitti', 'custom'])
+parser.add_argument('--train-list', type=str, help='自定义训练集列表文件路径（--dataset custom 时使用）')
+parser.add_argument('--val-list',   type=str, help='自定义验证集列表文件路径（--dataset custom 时使用）')
+parser.add_argument('--depth-scale', default=1000.0, type=float, help='深度图像素值→米的缩放系数（默认1000，即毫米制PNG）')
 parser.add_argument('--img-size', default=518, type=int)
 parser.add_argument('--min-depth', default=0.001, type=float)
 parser.add_argument('--max-depth', default=20, type=float)
@@ -63,6 +67,11 @@ def main():
         trainset = Hypersim('dataset/splits/hypersim/train.txt', 'train', size=size)
     elif args.dataset == 'vkitti':
         trainset = VKITTI2('dataset/splits/vkitti2/train.txt', 'train', size=size)
+    elif args.dataset == 'custom':
+        assert args.train_list, '--train-list 必须指定（--dataset custom 模式）'
+        trainset = CustomDepthDataset(
+            args.train_list, 'train', size=size,
+            depth_scale=args.depth_scale, max_depth=args.max_depth)
     else:
         raise NotImplementedError
     trainsampler = torch.utils.data.distributed.DistributedSampler(trainset)
@@ -72,6 +81,11 @@ def main():
         valset = Hypersim('dataset/splits/hypersim/val.txt', 'val', size=size)
     elif args.dataset == 'vkitti':
         valset = KITTI('dataset/splits/kitti/val.txt', 'val', size=size)
+    elif args.dataset == 'custom':
+        assert args.val_list, '--val-list 必须指定（--dataset custom 模式）'
+        valset = CustomDepthDataset(
+            args.val_list, 'val', size=size,
+            depth_scale=args.depth_scale, max_depth=args.max_depth)
     else:
         raise NotImplementedError
     valsampler = torch.utils.data.distributed.DistributedSampler(valset)
